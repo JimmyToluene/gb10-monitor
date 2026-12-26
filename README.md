@@ -1,6 +1,6 @@
 # GB10 Monitor
 
-What each part of an NVIDIA GB10 is doing now, drawn on the chip. For the DGX Spark and the other GB10 computers. Python standard library only.
+What each part of an NVIDIA GB10 is doing now, drawn on the chip. For the DGX Spark and the other GB10 computers. Needs Python 3.10 or newer, nothing else.
 
 ![The page with example data](docs/preview.png)
 
