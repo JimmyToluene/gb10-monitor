@@ -22,6 +22,24 @@ Then open <http://127.0.0.1:8453>. To install the command `gb10-monitor`: `pipx 
 
 There is no password, and the page shows the names of running programs: open it only to networks you trust. To start it at login, see [docs/gb10-monitor.service](docs/gb10-monitor.service).
 
+## Readings for each SM
+
+Without this step the GPU has one value and the SMs are drawn without a level. With it, each of the 48 SMs has its own.
+
+```bash
+make -C sampler                 # gets NVIDIA's NvPerf library from their release page and builds the helper
+make -C sampler check           # optional: tests it, without the GPU
+sudo make -C sampler install
+```
+
+The GPU counts per SM in hardware, for all programs together, graphics included. Reading the counters needs the right `CAP_PERFMON`. The last command gives it to one small program, `/usr/local/bin/gb10-sm-sampler`; the web server stays without rights and starts the helper only while a page is open. After it, every user of the computer can read these counters. To undo: `sudo make -C sampler uninstall`.
+
+- The library is NVIDIA's, under the licence in its archive, and is not part of this repository. The headers in `sampler/nvperf` are theirs too (Apache 2.0).
+- Cost, measured on a DGX Spark: fixed GPU work took 0.5 % longer (arithmetic) and 0.3 % longer (copying).
+- Checked with work on chosen SMs: all 48 light up at the place where the driver's own table has them.
+- Only one program at a time can sample the counters. While Nsight runs, the SMs have no readings here.
+- The values of single units are kept by the library but have no documented interface. At each start the helper writes known numbers and compares what the library reads back; it stops if they differ.
+
 ## Readings
 
 Once a second, and only while a page is open.
@@ -32,9 +50,12 @@ Once a second, and only while a page is open.
 | Core: clock | `cpuinfo_avg_freq` | None while the core sleeps |
 | Core: threads | `/proc/PID/task` | Counted on the core where the thread was last seen. Threads that end within the second are missed, so a busy core can be without a name |
 | GPU: busy, clock, power, temperature | `nvidia-smi` | Busy means work in at least one SM. One value for all 48 |
+| SM: busy, for each quarter | Counter `smsp__cycles_active` | Share of the clocks in which the quarter had work. Not how much of its units was used. At low load it reads higher than the GPU value: about 5 % against 1 % on an idle desktop |
+| SM: tensor cores | `sm__pipe_tensor_cycles_active_realtime` | One value for the two SMs of a TPC |
+| SM: RT cores | `rtcore__cycles_executed` | One value for the two SMs of a TPC |
 | Memory in use | `/proc/meminfo` | |
 
-NVIDIA's tools give no live value for a single SM. Parts without a reading are drawn without a level: SMs, caches, fabric, C2C, video units, memory traffic.
+Parts without a reading are drawn without a level: FP32 units, caches, texture units, fabric, C2C, video units, memory traffic.
 
 The monitor keeps itself on the small cores. With one viewer it used about 1.4 % of one small core, without the browser.
 

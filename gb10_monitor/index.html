@@ -14,8 +14,8 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}
 #stop{font-weight:600}button{font:inherit;color:var(--ink2);background:none;border:0;border-bottom:1px solid var(--line);padding:0;cursor:pointer;margin-left:auto}
 .view{overflow-x:auto}svg{display:block;width:100%;min-width:1080px;height:auto}
 svg text{font-size:12px;fill:var(--ink)}svg .d{fill:var(--ink2);font-size:11.5px}svg .v{font-size:20px;letter-spacing:-.02em}svg .m{text-anchor:middle}svg .e{text-anchor:end}svg .b{fill:#c9d6db}svg .t{font-size:10px}
-.on text,.on .d{fill:#fff}.lv{transition:width .35s linear}
-.core{cursor:default;outline:none}.core .edge{fill:none;stroke:var(--line)}.core:hover .edge,.core:focus-visible .edge{stroke:var(--ink);stroke-width:1.6}
+.on text,.on .d{fill:#fff}.lv{transition:width .35s linear,height .35s linear,y .35s linear}
+.core{cursor:default;outline:none}.core .edge{fill:none;stroke:var(--line)}.core:hover .edge,.core:focus-visible .edge,.sm:hover .edge{stroke:var(--ink);stroke-width:1.6}
 #tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--ink);padding:8px 10px;font-size:12px;display:none;max-width:330px;z-index:2}
 table{border-spacing:0}#tip td{padding:1px 14px 1px 0}#tip td:last-child{text-align:right;padding-right:0}
 #table{display:none;margin-top:14px;overflow-x:auto}#table table{border-collapse:collapse;width:100%}#table th,#table td{border-bottom:1px solid #e4e6e9;padding:4px 10px 4px 0;text-align:left}#table th{font-weight:600}
@@ -67,37 +67,52 @@ function clusters(topology){const slots=[[14,190,207],[199,371,202]];topology.fo
  R(svg,end-24,y,24,h*5-5,'var(--cache)');V(svg,end-12,y+(h*5-5)/2,'L3 '+MB(k.l3));
  for(const small of[false,true])(small?k.small:k.big).forEach((n,i)=>{kinds[n]=small?'Cortex-A725':'Cortex-X925';const c=cell(small?x+wb+6:x,y+i*h,small?w-wb-12:wb,h-5,'CPU '+n,!small,kinds[n],n);cells.push(c);
   c.onpointermove=e=>{over=c;tip(e.clientX,e.clientY)};c.onpointerleave=c.onblur=()=>{over=null;$('tip').style.display='none'};c.onfocus=()=>{over=c;const q=c.getBoundingClientRect();tip(q.right,q.top)}})})}
-const gx=X(613)+10,gw=X(901)-10-gx,gy=Y(0)+10,gpu=cell(gx,gy,gw,46,'GPU, 48 SMs',true,'',-1);E(gpu,'title',{},'utilization.gpu: share of the time with work in at least one SM. One reading for all 48.');
-const pw=(gw-10)/2,ph=(Y(397)-10-gy-46-20)/2;
-for(let g=0;g<4;g++){const x=gx+(g%2)*(pw+10),y=gy+56+(g>>1)*(ph+10);R(svg,x,y,pw,ph,'var(--die)');T(svg,x+7,y+15,'GPC '+g,'d');R(svg,x+58,y+5,pw-64,14,'var(--cache)','none');T(svg,x+58+(pw-64)/2,y+15.5,'Raster engine','d m t');
- const tw=(pw-12-5*5)/6,th=(ph-24-6-5)/2;for(let k=0;k<12;k++){const a=x+6+(k%6)*(tw+5),b=y+24+(k>5)*(th+5),i=a+2.5,w=tw-5;R(svg,a,b,tw,th,'#fff');
-  const q=(th-34)/2;for(const o of[0,1]){R(svg,i,b+2.5+o*(q+2),w*.56,q,'var(--fp)','none');R(svg,i+w*.56+1,b+2.5+o*(q+2),w*.44-1,q,'var(--tensor)','none')}
-  R(svg,i,b+th-28,w,4,'var(--cache)','none');R(svg,i,b+th-22.5,w,4,'var(--tex)','none');R(svg,i,b+th-17,w,14.5,'var(--rt)','none')}}
-// One SM, after Figure 5 of the RTX Blackwell white paper. No live reading exists inside an SM.
-{const y=872,h=190;T(svg,8,y+16,'SM');T(svg,34,y+16,'× 48, static','d');
- const qx=118,qw=252;for(let q=0;q<4;q++){const x=qx+q*(qw+8),i=x+5,w=qw-10;R(svg,x,y,qw,h,'#fff');
-  R(svg,i,y+5,w,17,'var(--sched)','none');T(svg,x+qw/2,y+17.5,'L0 i-cache, warp scheduler, dispatch','d m t');R(svg,i,y+25,w,17,'var(--cache)','none');T(svg,x+qw/2,y+37.5,'Register file 64 KB','d m t');
-  const a=w*.62,ay=y+45,ah=h-45-25;R(svg,i,ay,a,ah,'var(--fp)','none');for(let k=1;k<8;k++)E(svg,'path',{d:`M${i+a*k/8} ${ay}v${ah}`,stroke:'#fff'});for(let k=1;k<4;k++)E(svg,'path',{d:`M${i} ${ay+ah*k/4}h${a}`,stroke:'#fff'});
-  T(svg,i+a/2,ay+ah/2+4,'FP32 / INT32 × 32','m');R(svg,i+a+3,ay,w-a-3,ah,'var(--tensor)','none');T(svg,i+a+3+(w-a-3)/2,ay+ah/2+4,'Tensor core','m');
+const gx=X(613)+10,gw=X(901)-10-gx,gy=Y(0)+10,gpu=cell(gx,gy,gw,46,'GPU, 48 SMs',true,'',-1);E(gpu,'title',{},'utilization.gpu: share of the time with work in at least one SM.');
+// An upright level: green rises from the bottom of a part.
+const rise=(p,x,y,w,h)=>{const r=R(p,x,y+h,w,0,'var(--busy)','none',{class:'lv'});return v=>{const k=h*Math.max(0,Math.min(100,v||0))/100;r.setAttribute('y',y+h-k);r.setAttribute('height',k)}};
+const pw=(gw-10)/2,ph=(Y(397)-10-gy-46-20)/2,sms=[],gpcs=[];let pick=null;
+for(let g=0;g<4;g++){const x=gx+(g%2)*(pw+10),y=gy+56+(g>>1)*(ph+10);R(svg,x,y,pw,ph,'var(--die)');T(svg,x+7,y+15,'GPC '+g,'d');gpcs.push(T(svg,x+84,y+16,'','e',{style:'font-size:13px'}));R(svg,x+94,y+5,pw-100,14,'var(--cache)','none');T(svg,x+94+(pw-100)/2,y+15.5,'Raster engine','d m t');
+ // Six TPCs side by side, each with two SMs, one above the other.
+ const tw=(pw-12-5*5)/6,th=(ph-24-6-5)/2;for(let k=0;k<12;k++){const t=k>>1,a=x+6+t*(tw+5),b=y+24+(k%2)*(th+5),i=a+2.5,w=tw-5,H=th-32.5,q=E(svg,'g',{class:'sm'});R(q,a,b,tw,th,'#fff','var(--line)',{class:'edge'});
+  R(q,i,b+2.5,w*.56,H,'var(--fp)','none');R(q,i+w*.56+1,b+2.5,w*.44-1,H,'var(--tensor)','none');const busy=rise(q,i,b+2.5,w*.56,H),tensor=rise(q,i+w*.56+1,b+2.5,w*.44-1,H);R(q,i,b+1.5+H/2,w,2,'#fff','none');
+  R(q,i,b+th-28,w,4,'var(--cache)','none');R(q,i,b+th-22.5,w,4,'var(--tex)','none');R(q,i,b+th-17,w,14.5,'var(--rt)','none');const rt=rise(q,i,b+th-17,w,14.5),n=g*12+k;
+  sms.push(Object.assign(q,{n,set(d){busy(d?d.busy:0);tensor(d?d.tensor:0);rt(d?d.rt:0)}}));
+  q.onpointermove=e=>{pick=q;detail();tip(e.clientX,e.clientY)};q.onpointerleave=()=>{pick=null;detail();$('tip').style.display='none'}}}
+const mean=v=>v.reduce((a,b)=>a+b,0)/v.length;
+// Readings of one SM, or the average of several.
+const sm=(list)=>{const m=data&&data.sms;if(!m)return null;const f=k=>mean(list.map(n=>m[k][n])),quarter=[0,1,2,3].map(q=>mean(list.map(n=>m.busy[4*n+q])));return{busy:mean(quarter),quarter,tensor:f('tensor'),rt:f('rt')}};
+const all=[...Array(48).keys()],pct=v=>Math.round(v)+' %',place=n=>'GPC '+(n/12|0)+', TPC '+(n%12>>1)+', SM '+n%2;
+// One SM, after Figure 5 of the RTX Blackwell white paper: the one under the pointer, otherwise the average.
+let detail;
+{const y=872,h=190,big=(x,y,w,h,f,t,flat)=>{const id='s'+ids++,g=E(svg,'g'),c=E(E(g,'clipPath',{id}),'rect',{x,y,width:flat?0:w,height:flat?h:0,class:'lv'});R(g,x,y,w,h,f,'none');t(g);const o=E(g,'g',{class:'on','clip-path':`url(#${id})`,'aria-hidden':'true'});R(o,x,y,w,h,'var(--busy)','none');t(o);return v=>{if(flat)return c.setAttribute('width',w*(v||0)/100);const k=h*(v||0)/100;c.setAttribute('y',y+h-k);c.setAttribute('height',k)}};
+ T(svg,8,y+16,'SM');const lines=[0,1,2,3,4,5].map(k=>T(svg,8,y+34+k*17,'','d'));
+ const qx=118,qw=252,work=[],te=[];for(let q=0;q<4;q++){const x=qx+q*(qw+8),i=x+5,w=qw-10;R(svg,x,y,qw,h,'#fff');
+  const n=[],strip=big(i,y+5,w,17,'var(--sched)',o=>{T(o,i+6,y+17.5,'L0 i-cache, warp scheduler, dispatch','d t');n.push(T(o,i+w-6,y+18,'','e',{style:'font-size:12px'}))},true);work.push(v=>{strip(v);n.forEach(t=>t.textContent=v==null?'':pct(v))});R(svg,i,y+25,w,17,'var(--cache)','none');T(svg,x+qw/2,y+37.5,'Register file 64 KB','d m t');
+  const a=w*.62,ay=y+45,ah=h-45-25;R(svg,i,ay,a,ah,'var(--fp)','none');for(let k=1;k<8;k++)E(svg,'path',{d:`M${i+a*k/8} ${ay}v${ah}`,stroke:'#fff'});for(let k=1;k<4;k++)E(svg,'path',{d:`M${i} ${ay+ah*k/4}h${a}`,stroke:'#fff'});T(svg,i+a/2,ay+ah/2+4,'FP32 / INT32 × 32','m');
+  te.push(big(i+a+3,ay,w-a-3,ah,'var(--tensor)',o=>T(o,i+a+3+(w-a-3)/2,ay+18,'Tensor core','m')));
   const lw=(w-12)/5.4;for(let k=0;k<5;k++){R(svg,i+k*(lw+3),y+h-22,k<4?lw:w-4*(lw+3),17,'var(--ls)','none');T(svg,i+k*(lw+3)+(k<4?lw:w-4*(lw+3))/2,y+h-9.5,k<4?'LD/ST':'SFU','d m t')}}
  const x=qx+4*(qw+8),w=1482-x;R(svg,x,y,w,h,'#fff');R(svg,x+5,y+5,w-10,24,'var(--cache)','none');T(svg,x+w/2,y+21,'L1 / shared memory 128 KB','d m');
  const tw=(w-10-9)/4;for(let k=0;k<4;k++){R(svg,x+5+k*(tw+3),y+33,tw,24,'var(--tex)','none');T(svg,x+5+k*(tw+3)+tw/2,y+49,'Tex','d m')}
- R(svg,x+5,y+61,w-10,h-66,'var(--rt)','none');T(svg,x+w/2,y+82,'RT core','m');['Box intersection','Triangle cluster intersection','Linear swept spheres','Opacity micromap','Triangle cluster compression'].forEach((t,k)=>T(svg,x+w/2,y+102+k*17,t,'d m'))}
+ const rt=big(x+5,y+61,w-10,h-66,'var(--rt)',o=>{T(o,x+w/2,y+82,'RT core','m');['Box intersection','Triangle cluster intersection','Linear swept spheres','Opacity micromap','Triangle cluster compression'].forEach((t,k)=>T(o,x+w/2,y+102+k*17,t,'d m'))});
+ detail=()=>{const d=sm(pick?[pick.n]:all);(d?[...(pick?place(pick.n).split(', ').slice(0,2):['Average of 48','']),'Busy '+pct(d.busy),'Tensor '+pct(d.tensor)+(pick?', TPC':''),'RT '+pct(d.rt)+(pick?', TPC':'')]:['× 48, static']).concat(Array(6).fill('')).slice(0,6).forEach((t,k)=>lines[k].textContent=t);
+  work.forEach((f,q)=>f(d?d.quarter[q]:null));te.forEach(f=>f(d?d.tensor:0));rt(d?d.rt:0)};detail()}
 let px=0,py=0;const ghz=m=>(m/1000).toFixed(2)+' GHz';
-function tip(x,y){if(x!=null){px=x;py=y}const c=over&&data&&data.cores[over.n],t=$('tip');if(!c)return;t.textContent='';
- const h=document.createElement('div');h.innerHTML='<b>CPU '+over.n+'</b> '+over.kind;t.append(h);const tb=document.createElement('table');
+function tip(x,y){if(x!=null){px=x;py=y}const t=$('tip'),c=over&&data&&data.cores[over.n],d=pick&&sm([pick.n]);if(!c&&!d)return;t.textContent='';
+ const h=document.createElement('div');h.innerHTML=d?'<b>'+place(pick.n)+'</b>':'<b>CPU '+over.n+'</b> '+over.kind;t.append(h);const tb=document.createElement('table');
  const row=(a,b)=>{const r=tb.insertRow();r.insertCell().textContent=a;r.insertCell().textContent=b};
+ if(d){row('Busy',pct(d.busy));row('Quarters',d.quarter.map(v=>Math.round(v)).join(' / ')+' %');row('Tensor cores of the TPC',pct(d.tensor));row('RT cores of the TPC',pct(d.rt))}else{
  row('Busy',c.busy+' %');row('User / system',c.user+' % / '+c.system+' %');row('Clock',c.mhz?ghz(c.mhz):'–');
- for(const[n,p,v]of c.threads)row(n===p?n:n+' ('+p+')',v+' %');t.append(tb);t.style.display='block';
+ for(const[n,p,v]of c.threads)row(n===p?n:n+' ('+p+')',v+' %')}t.append(tb);t.style.display='block';
  const q=t.getBoundingClientRect();t.style.left=Math.max(4,Math.min(px+14,innerWidth-q.width-8))+'px';t.style.top=Math.max(4,Math.min(py+14,innerHeight-q.height-8))+'px'}
 function table(){const t=document.createElement('table'),row=(v,h)=>{const r=t.insertRow();for(const x of v){const c=document.createElement(h?'th':'td');c.textContent=x;r.append(c)}};
- row(['Part','Busy','Clock','Threads'],1);
+ row(['Part','Busy','Clock','Threads, other readings'],1);
  Object.entries(data.cores).forEach(([i,c])=>row(['CPU '+i+', '+kinds[i],c.busy+' %',c.mhz?ghz(c.mhz):'–',c.threads.map(x=>x[0]+' '+x[2]+' %').join(', ')]));
- const g=data.gpu;row(['GPU, 48 SMs',g&&g.busy!=null?g.busy+' %':'–',g&&g.mhz?ghz(g.mhz):'–','']);$('table').replaceChildren(t)}
+ const g=data.gpu;row(['GPU, 48 SMs',g&&g.busy!=null?g.busy+' %':'–',g&&g.mhz?ghz(g.mhz):'–','']);
+ if(data.sms)for(const n of all){const d=sm([n]);row([place(n),pct(d.busy),'','TPC: tensor '+pct(d.tensor)+', RT '+pct(d.rt)])}$('table').replaceChildren(t)}
 function show(){let sum=0,k=0;for(const c of cells){const v=data.cores[c.n],m=v&&v.threads[0];c.set(v?v.busy:null,m&&m[2]>0?m[0]:'');c.setAttribute('aria-label','CPU '+c.n+(v?', '+v.busy+' percent busy':', no reading'));if(v){sum+=v.busy;k++}}
- const g=data.gpu||{},m=data.memory,G=2**30,put=(i,v)=>$(i).textContent=v==null?'–':v;gpu.set(g.busy??null,'');
+ const g=data.gpu||{},m=data.memory,G=2**30,put=(i,v)=>$(i).textContent=v==null?'–':v;gpu.set(g.busy??null,'');sms.forEach(q=>q.set(sm([q.n])));gpcs.forEach((t,i)=>{const d=sm(all.slice(12*i,12*i+12));t.textContent=d?pct(d.busy):''});detail();
  put('hc',k?Math.round(sum/k)+' %':null);put('hg',g.busy!=null?g.busy+' %':null);put('hm',g.mhz?ghz(g.mhz):null);put('hw',g.watt!=null?g.watt.toFixed(0)+' W':null);put('ht',g.temp!=null?g.temp+' °C':null);put('hr',(m.used/G).toFixed(0)+' / '+(m.total/G).toFixed(0)+' GiB');
- if(over)tip();if($('table').style.display==='block')table()}
+ if(over||pick)tip();if($('table').style.display==='block')table()}
 $('more').onclick=()=>{const o=$('table').style.display!=='block';$('table').style.display=o?'block':'none';$('more').textContent=o?'Hide table':'Table';$('more').setAttribute('aria-expanded',o);if(o&&data){table();$('table').scrollIntoView({block:'nearest'})}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{for(;;){try{clusters(await(await fetch('topology')).json());break}catch{$('stop').textContent='No data';await wait(1500)}}

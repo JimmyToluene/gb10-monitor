@@ -1,4 +1,4 @@
-import json, os, tempfile, threading, unittest, urllib.error, urllib.request
+import json, os, tempfile, threading, time, unittest, urllib.error, urllib.request
 from gb10_monitor import readings as r, server
 
 
@@ -44,6 +44,44 @@ class Readings(unittest.TestCase):
         self.assertEqual(r.memory("MemTotal: 100 kB\nMemFree: 10 kB\nMemAvailable: 60 kB"), {"total": 102400, "used": 40960})
 
 
+def helper(folder, script):
+    """A stand-in for gb10-sm-sampler."""
+    path = f"{folder}/sampler"
+    with open(path, "w") as f: f.write("#!/bin/sh\n" + script + "\n")
+    os.chmod(path, 0o755); return path
+
+
+class Sms(unittest.TestCase):
+    line = {"busy": [25.0] * 192, "tensor": [1.0] * 48, "rt": [0.0] * 48}
+
+    def test_line(self):
+        self.assertEqual(r.sm_line(json.dumps(self.line)), self.line)
+        for bad in ("", "{", "[]", "{}", json.dumps({**self.line, "busy": [1.0] * 48}), json.dumps({**self.line, "rt": None})): self.assertIsNone(r.sm_line(bad))
+
+    def test_helper_is_read_and_stopped(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = r.Sms(helper(d, f"echo nonsense; echo '{json.dumps(self.line)}'; exec sleep 60")); limit = time.time() + 5
+            while s.read() is None and time.time() < limit: time.sleep(.02)
+            self.assertEqual(s.read(), self.line); s.stop(); self.assertIsNotNone(s.p.returncode); self.assertFalse(s.is_alive())
+
+    def test_old_values_are_not_shown(self):
+        s = r.Sms("no-such-helper"); s.value, s.at = self.line, time.time() - 10; self.assertIsNone(s.read())
+
+    def test_without_helper(self):
+        s = r.Sms("no-such-helper"); self.assertIsNone(s.read()); s.stop()
+
+    def test_helper_without_the_right(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = r.Sms(helper(d, f"echo x >> {d}/starts; exit 1"), pause=.05); s.join(5); self.assertFalse(s.is_alive()); self.assertIsNone(s.read()); s.stop()
+            with open(f"{d}/starts") as f: self.assertEqual(f.read(), "x\n")
+
+    def test_helper_that_ends_is_started_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = r.Sms(helper(d, f"echo x >> {d}/starts; echo '{json.dumps(self.line)}'"), pause=.05); limit = time.time() + 5
+            while time.time() < limit and (not os.path.exists(f"{d}/starts") or os.path.getsize(f"{d}/starts") < 6): time.sleep(.02)
+            s.stop(); self.assertFalse(s.is_alive()); self.assertGreaterEqual(os.path.getsize(f"{d}/starts"), 6)
+
+
 class Web(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -60,7 +98,7 @@ class Web(unittest.TestCase):
 
     def test_data(self):
         a, b = (json.loads(self.get("/data")) for _ in range(2))
-        self.assertEqual(len(a["cores"]), 20); self.assertTrue(a["demo"]); self.assertGreater(b["time"], a["time"])
+        self.assertEqual(len(a["cores"]), 20); self.assertEqual(r.sm_line(json.dumps(a["sms"])), a["sms"]); self.assertTrue(a["demo"]); self.assertGreater(b["time"], a["time"])
 
     def test_page_and_topology(self):
         self.assertIn(b"GB10 Monitor", self.get("/")); self.assertEqual(json.loads(self.get("/topology")), r.DEMO_TOPOLOGY)

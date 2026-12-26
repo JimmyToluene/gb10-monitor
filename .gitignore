@@ -4,3 +4,6 @@ build/
 dist/
 .venv/
 out/
+sampler/gb10-sm-sampler
+sampler/gb10-sm-sampler-check
+sampler/nvperf/lib/

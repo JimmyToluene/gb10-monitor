@@ -1,5 +1,5 @@
 """Readings of a GB10 machine from /proc, /sys and nvidia-smi. Standard library only."""
-import math, os, subprocess, threading, time
+import json, math, os, shutil, subprocess, threading, time
 
 TICK = os.sysconf("SC_CLK_TCK")
 BIG, SMALL = "0xd85", "0xd87"          # Arm part numbers of Cortex-X925 and Cortex-A725
@@ -130,6 +130,13 @@ def gpu_line(line):
     return dict(zip(("busy", "mhz", "watt", "temp"), v)) if len(v) == 4 else None
 
 
+def end(p):
+    """Stops a program that was started here."""
+    p.terminate()
+    try: p.wait(3)
+    except subprocess.TimeoutExpired: p.kill(); p.wait()
+
+
 class Gpu(threading.Thread):
     """One nvidia-smi process that prints a line a second.
 
@@ -155,13 +162,53 @@ class Gpu(threading.Thread):
     def read(self): return self.value if time.time() - self.at < 4 else None
 
     def stop(self):
-        if self.p: self.p.terminate(); self.p.wait()
+        if self.p: end(self.p)
+
+
+def sm_line(line):
+    """One line of gb10-sm-sampler; None if it is not what is expected."""
+    try: v = json.loads(line)
+    except ValueError: return None
+    want = {"busy": 192, "tensor": 48, "rt": 48}      # busy: four quarters for each SM
+    ok = isinstance(v, dict) and all(isinstance(v.get(k), list) and len(v[k]) == n for k, n in want.items())
+    return {k: v[k] for k in want} if ok else None
+
+
+class Sms(threading.Thread):
+    """The optional helper gb10-sm-sampler (see sampler/). Without it the SMs are drawn without readings."""
+    def __init__(self, command="gb10-sm-sampler", pause=5):
+        super().__init__(daemon=True)
+        self.path, self.pause = shutil.which(command), pause
+        self.value, self.at, self.p, self.over, self.lock = None, 0, None, threading.Event(), threading.Lock()
+        if self.path: self.start()
+
+    def run(self):
+        """Starts the helper, and again if it ends after it gave readings; without the right to read it gives none."""
+        while True:
+            with self.lock:
+                if self.over.is_set(): return
+                try: self.p = subprocess.Popen([self.path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+                except OSError: return
+            before = self.at
+            with self.p.stdout as lines:
+                for line in lines:
+                    v = sm_line(line)
+                    if v: self.value, self.at = v, time.time()
+            self.p.wait()
+            if self.at == before or self.over.wait(self.pause): return
+
+    def read(self): return self.value if time.time() - self.at < 4 else None
+
+    def stop(self):
+        with self.lock: self.over.set()
+        if self.p: end(self.p)
+        if self.path: self.join(5)
 
 
 class Machine:
     """Real readings. next() waits until a second has passed since the last one."""
     def __init__(self):
-        self.gpu, self.threads = Gpu(), Threads()
+        self.gpu, self.sms, self.threads = Gpu(), Sms(), Threads()
         self.threads.read(1)
         self.t, self.c = time.time(), cpu_times(text("/proc/stat"))
 
@@ -175,9 +222,9 @@ class Machine:
             a = max(a, 1)
             cores[i] = {"busy": round(100 * (u + s) / a), "user": round(100 * u / a), "system": round(100 * s / a), "mhz": clock(i), "threads": who.get(i, [])}
         self.t, self.c = t, c
-        return {"time": t, "cores": cores, "gpu": self.gpu.read(), "memory": memory(text("/proc/meminfo"))}
+        return {"time": t, "cores": cores, "gpu": self.gpu.read(), "sms": self.sms.read(), "memory": memory(text("/proc/meminfo"))}
 
-    def stop(self): self.gpu.stop()
+    def stop(self): self.gpu.stop(); self.sms.stop()
 
 
 DEMO_TOPOLOGY = [{"l3": 16 * 2**20, "big": [15, 16, 17, 18, 19], "small": [10, 11, 12, 13, 14], "l2": {"big": 2**21, "small": 2**19}},
@@ -196,6 +243,8 @@ class Demo:
             v = max(0, min(100, round(level + (0 if level < 3 else 5 * math.sin(t / 3 + i)))))
             cores[i] = {"busy": v, "user": round(v * .9), "system": v - round(v * .9), "mhz": (3900 if i % 10 > 4 else 2800) if v else None, "threads": [[name, name, v]] if name else []}
         g = round(82 + 9 * math.sin(t / 4))
-        return {"time": t, "cores": cores, "gpu": {"busy": g, "mhz": 2520, "watt": 60 + g / 4, "temp": 61}, "memory": {"total": 120 * 2**30, "used": 71 * 2**30}, "demo": True}
+        busy = [max(0, min(100, round(g - 4 + 9 * math.sin(k * 1.7 + t / 3) - (45 if k // 4 in (10, 11, 35) else 0), 1))) for k in range(192)]
+        sms = {"busy": busy, "tensor": [round(sum(busy[8 * (i // 2):8 * (i // 2) + 8]) / 8 * .55, 1) for i in range(48)], "rt": [0.0] * 48}
+        return {"time": t, "cores": cores, "gpu": {"busy": g, "mhz": 2520, "watt": 60 + g / 4, "temp": 61}, "sms": sms, "memory": {"total": 120 * 2**30, "used": 71 * 2**30}, "demo": True}
 
     def stop(self): pass
