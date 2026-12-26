@@ -36,7 +36,7 @@ Once a second, and only while a page is open.
 
 NVIDIA's tools give no live value for a single SM. Parts without a reading are drawn without a level: SMs, caches, fabric, C2C, video units, memory traffic.
 
-The monitor keeps itself on the small cores. With one viewer it used about 1.3 % of one small core, without the browser.
+The monitor keeps itself on the small cores. With one viewer it used about 1.4 % of one small core, without the browser.
 
 **If you extend it:** the NVML call `nvmlDeviceGetConfComputeMemSizeInfo` crashed the driver of a DGX Spark (580.159.03) until a reboot. `nvidia-smi dmon -s m` asks for the same kind of value; it was not tried.
 
