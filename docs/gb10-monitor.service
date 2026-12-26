@@ -1,0 +1,12 @@
+# Starts the monitor when you log in:
+#   mkdir -p ~/.config/systemd/user && cp docs/gb10-monitor.service ~/.config/systemd/user/
+#   systemctl --user enable --now gb10-monitor
+[Unit]
+Description=GB10 Monitor
+
+[Service]
+ExecStart=%h/.local/bin/gb10-monitor
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

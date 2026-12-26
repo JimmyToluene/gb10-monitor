@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gb10-monitor"
+description = "Live view of an NVIDIA GB10 chip (DGX Spark and relatives) in the browser"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "JimmyToluene" }]
+dynamic = ["version"]
+
+[project.urls]
+Source = "https://github.com/JimmyToluene/gb10-monitor"
+
+[project.scripts]
+gb10-monitor = "gb10_monitor.__main__:main"
+
+[tool.setuptools]
+packages = ["gb10_monitor"]
+
+[tool.setuptools.package-data]
+gb10_monitor = ["index.html"]
+
+[tool.setuptools.dynamic]
+version = { attr = "gb10_monitor.__version__" }
